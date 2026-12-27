@@ -1,0 +1,6 @@
+{
+  "name": "بناء متصفح أندرويد",
+  "description": "منصة تفاعلية لبناء ومحاكة متصفح أندرويد مبني على فايرفوكس (GeckoView) يدعم الإضافات، ومشغل فيديو متقدم بأسلوب UC Browser، وتحميل فيديو متعدد المسارات بسرعة عالية، مع توليد كود المشروع الحقيقي.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
