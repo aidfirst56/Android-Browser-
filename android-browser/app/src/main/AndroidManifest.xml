@@ -10,12 +10,14 @@
     <application
         android:allowBackup="false"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
         android:label="@string/app_name"
         android:theme="@style/Theme.FoxStream">
 
         <activity
             android:name=".MainBrowserActivity"
             android:exported="true"
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:supportsPictureInPicture="true">
             <intent-filter>
@@ -23,6 +25,22 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ExtensionsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".DownloadsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".UCVideoPlayerActivity"
+            android:exported="false"
+            android:theme="@style/Theme.FoxStream.Player"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:supportsPictureInPicture="true" />
 
         <service
             android:name=".downloader.MultiThreadDownloadService"

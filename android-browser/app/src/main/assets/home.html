@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الصفحة الرئيسية</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 28px 18px; background: #f8f9fb; color: #0f172a; }
+    .hero { text-align: center; margin-bottom: 28px; }
+    .logo { width: 56px; height: 56px; border-radius: 16px; background: #e8590c; color: #fff; font-size: 26px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+    h1 { font-size: 22px; margin: 0 0 6px; }
+    p { font-size: 13px; color: #64748b; margin: 0; }
+    .search { display: flex; gap: 8px; margin: 22px auto 30px; max-width: 480px; }
+    .search input { flex: 1; height: 46px; border-radius: 24px; border: 1px solid #cbd5e1; padding: 0 18px; font-size: 14px; background: #fff; outline: none; }
+    .search button { height: 46px; padding: 0 18px; border-radius: 24px; border: none; background: #e8590c; color: #fff; font-size: 14px; font-weight: 700; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 480px; margin: 0 auto; }
+    .tile { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px 8px; text-align: center; text-decoration: none; color: #0f172a; font-size: 12px; font-weight: 600; }
+    .badge { width: 38px; height: 38px; border-radius: 10px; background: #fff4ed; color: #e8590c; font-weight: 800; font-size: 15px; display: flex; align-items: center; justify-content: center; margin: 0 auto 8px; }
+    .note { text-align: center; margin-top: 28px; font-size: 12px; color: #64748b; line-height: 1.7; }
+  </style>
+</head>
+<body>
+  <div class="hero">
+    <div class="logo">ف</div>
+    <h1>متصفح فوكس السريع</h1>
+    <p>خصوصية فايرفوكس مع دعم الإضافات ومشغل الفيديو والتحميل السريع</p>
+  </div>
+
+  <form class="search" onsubmit="const q=document.getElementById('q').value.trim(); if(q) location.href='https://duckduckgo.com/?q='+encodeURIComponent(q); return false;">
+    <input id="q" type="search" placeholder="ابحث في الإنترنت..." />
+    <button type="submit">بحث</button>
+  </form>
+
+  <div class="grid">
+    <a class="tile" href="https://www.google.com"><div class="badge">G</div>جوجل</a>
+    <a class="tile" href="https://m.youtube.com"><div class="badge">Y</div>يوتيوب</a>
+    <a class="tile" href="https://ar.wikipedia.org"><div class="badge">W</div>ويكيبيديا</a>
+    <a class="tile" href="https://github.com"><div class="badge">GH</div>جيت هب</a>
+    <a class="tile" href="https://addons.mozilla.org/ar/android/"><div class="badge">+</div>الإضافات</a>
+    <a class="tile" href="https://duckduckgo.com"><div class="badge">D</div>بحث خاص</a>
+  </div>
+
+  <p class="note">
+    استخدم شريط العناوين والأزرار بالأسفل للتنقل وإدارة التبويبات والإضافات والتنزيلات السريعة.
+  </p>
+</body>
+</html>

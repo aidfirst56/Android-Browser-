@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_ember">#E8590C</color>
+    <color name="brand_ember_dark">#C94608</color>
+    <color name="surface_bg">#F8F9FB</color>
+    <color name="surface_toolbar">#FFFFFF</color>
+    <color name="surface_url_bar">#F1F5F9</color>
+    <color name="surface_private">#1C1030</color>
+    <color name="surface_private_bar">#2D1B4E</color>
+    <color name="border_hairline">#E2E8F0</color>
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#64748B</color>
+    <color name="shield_emerald">#059669</color>
+    <color name="private_violet">#A78BFA</color>
+    <color name="player_bg">#000000</color>
+</resources>

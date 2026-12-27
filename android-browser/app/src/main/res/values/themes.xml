@@ -1,4 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.FoxStream" parent="Theme.Material3.DayNight.NoActionBar" />
+    <style name="Theme.FoxStream" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/brand_ember</item>
+        <item name="colorPrimaryDark">@color/brand_ember_dark</item>
+        <item name="colorSecondary">@color/brand_ember</item>
+        <item name="android:windowBackground">@color/surface_bg</item>
+        <item name="android:statusBarColor">@color/surface_toolbar</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Theme.FoxStream.Player" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/brand_ember</item>
+        <item name="android:windowBackground">@color/player_bg</item>
+        <item name="android:statusBarColor">@color/player_bg</item>
+        <item name="android:navigationBarColor">@color/player_bg</item>
+    </style>
 </resources>
