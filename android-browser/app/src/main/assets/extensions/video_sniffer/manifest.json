@@ -1,0 +1,20 @@
+{
+  "manifest_version": 2,
+  "name": "Video Sniffer Pro",
+  "version": "2.4.0",
+  "description": "Detect HTML5 video URLs and forward them to the native player and downloader.",
+  "permissions": ["activeTab", "webRequest", "nativeMessaging", "<all_urls>"],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "sniffer@com.arabdev.foxstream",
+      "strict_min_version": "115.0"
+    }
+  }
+}
