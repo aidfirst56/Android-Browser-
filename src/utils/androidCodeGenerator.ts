@@ -8,12 +8,12 @@ export function generateAndroidProjectFiles(
   const pkgPath = pkg.replace(/\./g, '/');
   const geckoArtifact =
     config.geckoChannel === 'nightly'
-      ? 'geckoview-nightly'
+      ? 'geckoview-nightly-arm64-v8a'
       : config.geckoChannel === 'beta'
-        ? 'geckoview-beta'
-        : 'geckoview';
+        ? 'geckoview-beta-arm64-v8a'
+        : 'geckoview-arm64-v8a';
   const geckoVersion =
-    config.geckoChannel === 'release' ? '162.0.20261214154921' : '+';
+    config.geckoChannel === 'release' ? '134.0.+' : '+';
   const trackingMode =
     config.trackingProtection === 'strict'
       ? 'ContentBlocking.AntiTracking.STRICT'
@@ -47,8 +47,15 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: إعداد Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configure pre-installed Android SDK
+        run: |
+          SDK_DIR="\${ANDROID_HOME:-\${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "sdk.dir=\$SDK_DIR" > local.properties
+          SDKMANAGER="\$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "\$SDKMANAGER" ]; then
+            yes | "\$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            "\$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" || true
+          fi
 
       - name: إعداد Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
