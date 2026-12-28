@@ -20,14 +20,15 @@
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_forward"
-            android:contentDescription="رجوع" />
+            android:src="@drawable/ic_back"
+            android:contentDescription="Back" />
 
         <TextView
+            android:id="@+id/dlHeaderTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="التنزيلات السريعة"
+            android:text="Fast Downloads"
             android:textColor="@color/text_primary"
             android:textSize="17sp"
             android:textStyle="bold"
@@ -52,7 +53,7 @@
             android:layout_width="match_parent"
             android:layout_height="44dp"
             android:background="@drawable/bg_url_bar"
-            android:hint="الصق رابط الفيديو أو الملف..."
+            android:hint="Paste video or file URL..."
             android:textSize="13sp"
             android:singleLine="true"
             android:paddingHorizontal="14dp"
@@ -70,7 +71,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="40dp"
                 android:backgroundTint="#E2E8F0"
-                android:text="8 مسارات"
+                android:text="8 Threads"
                 android:textColor="@color/text_primary"
                 android:textSize="12sp" />
 
@@ -84,7 +85,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="40dp"
                 android:backgroundTint="@color/brand_ember"
-                android:text="بدء التحميل"
+                android:text="Download"
                 android:textColor="#FFFFFF"
                 android:textSize="13sp"
                 android:textStyle="bold" />

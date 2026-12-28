@@ -7,6 +7,69 @@
     android:orientation="vertical"
     android:background="@color/surface_bg">
 
+    <!-- Top Address & Search Bar (Firefox Top Toolbar) -->
+    <LinearLayout
+        android:id="@+id/topToolbar"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@color/surface_toolbar"
+        android:paddingHorizontal="10dp">
+
+        <ImageButton
+            android:id="@+id/btnShield"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Privacy Shield"
+            android:src="@drawable/ic_shield"
+            android:padding="8dp" />
+
+        <EditText
+            android:id="@+id/urlBar"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:layout_marginHorizontal="6dp"
+            android:background="@drawable/bg_url_bar"
+            android:hint="Search or enter address"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_secondary"
+            android:textSize="14sp"
+            android:singleLine="true"
+            android:inputType="textUri"
+            android:imeOptions="actionGo"
+            android:paddingHorizontal="14dp"
+            android:gravity="center_vertical"
+            android:textDirection="anyRtl" />
+
+        <ImageButton
+            android:id="@+id/btnRefresh"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Reload"
+            android:src="@drawable/ic_refresh"
+            android:padding="8dp" />
+    </LinearLayout>
+
+    <!-- Page Load Progress Bar -->
+    <ProgressBar
+        android:id="@+id/pageProgressBar"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:max="100"
+        android:progress="0"
+        android:progressTint="@color/brand_ember"
+        android:visibility="gone" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/border_hairline" />
+
     <!-- Web Content Container -->
     <FrameLayout
         android:layout_width="match_parent"
@@ -23,10 +86,10 @@
             android:id="@+id/videoSnifferFab"
             android:layout_width="wrap_content"
             android:layout_height="44dp"
-            android:layout_gravity="bottom|start"
+            android:layout_gravity="bottom|end"
             android:layout_margin="14dp"
             android:backgroundTint="@color/brand_ember"
-            android:text="التقاط فيديو"
+            android:text="Play / Download Video"
             android:textColor="#FFFFFF"
             android:textStyle="bold"
             android:textSize="13sp"
@@ -34,159 +97,93 @@
             android:elevation="6dp" />
     </FrameLayout>
 
-    <!-- Page Load Progress Bar -->
-    <ProgressBar
-        android:id="@+id/pageProgressBar"
-        style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="match_parent"
-        android:layout_height="3dp"
-        android:max="100"
-        android:progress="0"
-        android:progressTint="@color/brand_ember"
-        android:visibility="gone" />
-
-    <!-- Hairline Divider -->
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:background="@color/border_hairline" />
 
-    <!-- Firefox-Style Bottom Browser Toolbar -->
+    <!-- Bottom Navigation Bar -->
     <LinearLayout
         android:id="@+id/bottomToolbar"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
+        android:layout_height="52dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
         android:background="@color/surface_toolbar"
-        android:paddingTop="8dp"
-        android:paddingBottom="6dp"
-        android:paddingHorizontal="10dp">
+        android:paddingHorizontal="4dp">
 
-        <!-- Row 1: Privacy Shield + Address/Search Bar + Go/Refresh -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
+        <ImageButton
+            android:id="@+id/btnBack"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Back"
+            android:src="@drawable/ic_back"
+            android:padding="12dp" />
 
-            <ImageButton
-                android:id="@+id/btnShield"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="درع الخصوصية"
-                android:src="@drawable/ic_shield"
-                android:padding="8dp" />
+        <ImageButton
+            android:id="@+id/btnForward"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Forward"
+            android:src="@drawable/ic_forward"
+            android:padding="12dp" />
 
-            <EditText
-                android:id="@+id/urlBar"
-                android:layout_width="0dp"
-                android:layout_height="38dp"
-                android:layout_weight="1"
-                android:layout_marginHorizontal="6dp"
-                android:background="@drawable/bg_url_bar"
-                android:hint="ابحث أو اكتب رابطاً..."
+        <ImageButton
+            android:id="@+id/btnHome"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Home"
+            android:src="@drawable/ic_home"
+            android:padding="12dp" />
+
+        <ImageButton
+            android:id="@+id/btnDownloads"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Downloads"
+            android:src="@drawable/ic_download"
+            app:tint="@color/text_primary"
+            android:padding="12dp" />
+
+        <FrameLayout
+            android:id="@+id/btnTabs"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="Tabs">
+
+            <TextView
+                android:id="@+id/tabsCountText"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_tab_count"
+                android:gravity="center"
+                android:text="1"
                 android:textColor="@color/text_primary"
-                android:textColorHint="@color/text_secondary"
-                android:textSize="13sp"
-                android:singleLine="true"
-                android:inputType="textUri"
-                android:imeOptions="actionGo"
-                android:paddingHorizontal="14dp"
-                android:gravity="center_vertical"
-                android:textDirection="anyRtl" />
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </FrameLayout>
 
-            <ImageButton
-                android:id="@+id/btnRefresh"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="تحديث الصفحة"
-                android:src="@drawable/ic_refresh"
-                android:padding="8dp" />
-        </LinearLayout>
-
-        <!-- Row 2: Back / Forward / Home / Downloads / Tabs / Menu -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginTop="2dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
-
-            <ImageButton
-                android:id="@+id/btnBack"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="للخلف"
-                android:src="@drawable/ic_forward"
-                android:padding="10dp" />
-
-            <ImageButton
-                android:id="@+id/btnForward"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="للأمام"
-                android:src="@drawable/ic_back"
-                android:padding="10dp" />
-
-            <ImageButton
-                android:id="@+id/btnHome"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="الرئيسية"
-                android:src="@drawable/ic_home"
-                android:padding="10dp" />
-
-            <ImageButton
-                android:id="@+id/btnDownloads"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="التنزيلات"
-                android:src="@drawable/ic_download"
-                app:tint="@color/text_primary"
-                android:padding="10dp" />
-
-            <FrameLayout
-                android:id="@+id/btnTabs"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true"
-                android:contentDescription="التبويبات">
-
-                <TextView
-                    android:id="@+id/tabsCountText"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:layout_gravity="center"
-                    android:background="@drawable/bg_tab_count"
-                    android:gravity="center"
-                    android:text="1"
-                    android:textColor="@color/text_primary"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-            </FrameLayout>
-
-            <ImageButton
-                android:id="@+id/btnMenu"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="القائمة"
-                android:src="@drawable/ic_more"
-                android:padding="10dp" />
-        </LinearLayout>
+        <ImageButton
+            android:id="@+id/btnMenu"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Menu"
+            android:src="@drawable/ic_more"
+            android:padding="12dp" />
     </LinearLayout>
 </LinearLayout>

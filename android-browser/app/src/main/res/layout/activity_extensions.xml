@@ -20,14 +20,15 @@
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_forward"
-            android:contentDescription="رجوع" />
+            android:src="@drawable/ic_back"
+            android:contentDescription="Back" />
 
         <TextView
+            android:id="@+id/extHeaderTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="إضافات المتصفح"
+            android:text="Extensions"
             android:textColor="@color/text_primary"
             android:textSize="17sp"
             android:textStyle="bold"
@@ -49,11 +50,33 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- Install Custom XPI -->
+            <!-- Official Firefox Add-ons Store Button -->
+            <Button
+                android:id="@+id/extOpenStoreBtn"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:backgroundTint="@color/brand_ember"
+                android:text="Browse Firefox Add-ons Store"
+                android:textColor="#FFFFFF"
+                android:textStyle="bold"
+                android:textSize="14sp"
+                android:layout_marginBottom="8dp" />
+
             <TextView
+                android:id="@+id/extCompatNote"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="تثبيت إضافة من رابط"
+                android:text="Supports Firefox for Android WebExtensions and compatible .xpi add-ons. Tap any add-on on the store to install."
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:layout_marginBottom="18dp" />
+
+            <!-- Install Custom XPI -->
+            <TextView
+                android:id="@+id/extInstallSectionTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Install from .xpi URL"
                 android:textColor="@color/text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold"
@@ -83,15 +106,16 @@
                     android:layout_height="44dp"
                     android:layout_marginStart="8dp"
                     android:backgroundTint="@color/brand_ember"
-                    android:text="تثبيت"
+                    android:text="Install"
                     android:textColor="#FFFFFF" />
             </LinearLayout>
 
             <!-- Quick Official Firefox Add-ons -->
             <TextView
+                android:id="@+id/extRecommendedTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="إضافات مقترحة"
+                android:text="Recommended Add-ons"
                 android:textColor="@color/text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold"
@@ -106,9 +130,10 @@
 
             <!-- Installed Extensions -->
             <TextView
+                android:id="@+id/extInstalledTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="الإضافات المثبتة حالياً"
+                android:text="Installed Extensions"
                 android:textColor="@color/text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold"

@@ -21,10 +21,13 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.arabdev.foxstream.data.BrowserStore
+import com.arabdev.foxstream.util.AppStrings
 import kotlin.math.abs
 
 class UCVideoPlayerActivity : AppCompatActivity() {
 
+    private lateinit var store: BrowserStore
     private lateinit var player: ExoPlayer
     private lateinit var playerView: PlayerView
     private lateinit var topBar: LinearLayout
@@ -38,6 +41,11 @@ class UCVideoPlayerActivity : AppCompatActivity() {
     private lateinit var aspectBtn: Button
     private lateinit var lockBtn: Button
     private lateinit var audioManager: AudioManager
+
+    private val isAr: Boolean
+        get() = store.isArabic
+
+    private fun tr(en: String, ar: String): String = AppStrings.t(isAr, en, ar)
 
     private val speeds = floatArrayOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f)
     private var speedIndex = 2
@@ -57,7 +65,7 @@ class UCVideoPlayerActivity : AppCompatActivity() {
                 durationTimeText.text = formatTime(dur)
             }
             currentTimeText.text = formatTime(pos)
-            playPauseBtn.text = if (player.isPlaying) "إيقاف" else "تشغيل"
+            playPauseBtn.text = if (player.isPlaying) tr("Pause", "إيقاف") else tr("Play", "تشغيل")
             handler.postDelayed(this, 500L)
         }
     }
@@ -66,8 +74,9 @@ class UCVideoPlayerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_video_player)
 
+        store = BrowserStore(this)
         videoUrl = intent.getStringExtra("video_url").orEmpty()
-        val videoTitle = intent.getStringExtra("video_title").orEmpty().ifBlank { "مشغل الفيديو" }
+        val videoTitle = intent.getStringExtra("video_title").orEmpty().ifBlank { tr("Video Player", "مشغل الفيديو") }
 
         audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         playerView = findViewById(R.id.playerView)
@@ -83,9 +92,16 @@ class UCVideoPlayerActivity : AppCompatActivity() {
         lockBtn = findViewById(R.id.playerLockBtn)
 
         findViewById<TextView>(R.id.playerTitle).text = videoTitle
-        findViewById<ImageButton>(R.id.playerCloseBtn).setOnClickListener { finish() }
+        val closeBtn = findViewById<ImageButton>(R.id.playerCloseBtn)
+        closeBtn.setImageResource(if (isAr) R.drawable.ic_forward else R.drawable.ic_back)
+        closeBtn.setOnClickListener { finish() }
 
-        findViewById<Button>(R.id.playerDownloadBtn).setOnClickListener {
+        aspectBtn.text = tr("Fit", "ملاءمة")
+        lockBtn.text = tr("Lock", "قفل")
+
+        val downloadBtn = findViewById<Button>(R.id.playerDownloadBtn)
+        downloadBtn.text = tr("Download", "تحميل")
+        downloadBtn.setOnClickListener {
             if (videoUrl.isNotBlank()) {
                 startActivity(Intent(this, DownloadsActivity::class.java).apply {
                     putExtra("download_url", videoUrl)
@@ -93,7 +109,9 @@ class UCVideoPlayerActivity : AppCompatActivity() {
             }
         }
 
-        findViewById<Button>(R.id.playerPipBtn).setOnClickListener {
+        val pipBtn = findViewById<Button>(R.id.playerPipBtn)
+        pipBtn.text = tr("PiP", "تصغير")
+        pipBtn.setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 enterPictureInPictureMode()
             }
@@ -129,22 +147,22 @@ class UCVideoPlayerActivity : AppCompatActivity() {
             when (aspectIndex) {
                 0 -> {
                     playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    aspectBtn.text = "ملاءمة"
+                    aspectBtn.text = tr("Fit", "ملاءمة")
                 }
                 1 -> {
                     playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    aspectBtn.text = "ملء"
+                    aspectBtn.text = tr("Zoom", "ملء")
                 }
                 else -> {
                     playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FILL
-                    aspectBtn.text = "تمديد"
+                    aspectBtn.text = tr("Stretch", "تمديد")
                 }
             }
         }
 
         lockBtn.setOnClickListener {
             isLocked = !isLocked
-            lockBtn.text = if (isLocked) "مقفل" else "قفل"
+            lockBtn.text = if (isLocked) tr("Locked", "مقفل") else tr("Lock", "قفل")
             topBar.visibility = if (isLocked) View.GONE else View.VISIBLE
             bottomBar.visibility = if (isLocked) View.GONE else View.VISIBLE
         }
@@ -191,14 +209,14 @@ class UCVideoPlayerActivity : AppCompatActivity() {
                     val next = (base + distanceY / h).coerceIn(0.05f, 1f)
                     lp.screenBrightness = next
                     window.attributes = lp
-                    showHud("السطوع ${(next * 100).toInt()}%")
+                    showHud("${tr("Brightness", "السطوع")} ${(next * 100).toInt()}%")
                 } else {
                     val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
                     val cur = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
                     val step = if (distanceY > 0) 1 else -1
                     val next = (cur + step).coerceIn(0, max)
                     audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0)
-                    showHud("الصوت ${(next * 100) / max}%")
+                    showHud("${tr("Volume", "الصوت")} ${(next * 100) / max}%")
                 }
                 return true
             }

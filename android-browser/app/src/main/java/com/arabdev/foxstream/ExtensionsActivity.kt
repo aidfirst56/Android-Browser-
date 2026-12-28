@@ -1,7 +1,9 @@
 package com.arabdev.foxstream
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
@@ -12,41 +14,54 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.arabdev.foxstream.data.BrowserStore
+import com.arabdev.foxstream.util.AppStrings
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.WebExtension
 import org.mozilla.geckoview.WebExtensionController
 
 data class CatalogAddon(
     val name: String,
-    val summary: String,
+    val summaryEn: String,
+    val summaryAr: String,
     val xpiUrl: String
 )
 
 class ExtensionsActivity : AppCompatActivity() {
 
     private lateinit var runtime: GeckoRuntime
+    private lateinit var store: BrowserStore
     private lateinit var installedContainer: LinearLayout
     private lateinit var catalogContainer: LinearLayout
+
+    private val isAr: Boolean
+        get() = store.isArabic
+
+    private fun tr(en: String, ar: String): String = AppStrings.t(isAr, en, ar)
 
     private val catalog = listOf(
         CatalogAddon(
             name = "uBlock Origin",
-            summary = "حجب الإعلانات وأدوات التتبع لتسريع التصفح",
+            summaryEn = "Block ads and trackers for faster browsing",
+            summaryAr = "حجب الإعلانات وأدوات التتبع لتسريع التصفح",
             xpiUrl = "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
         ),
         CatalogAddon(
             name = "Dark Reader",
-            summary = "تحويل مواقع الويب إلى الوضع الداكن",
+            summaryEn = "Enable dark mode on every website",
+            summaryAr = "تحويل مواقع الويب إلى الوضع الداكن",
             xpiUrl = "https://addons.mozilla.org/firefox/downloads/latest/darkreader/latest.xpi"
         ),
         CatalogAddon(
             name = "Privacy Badger",
-            summary = "حظر المتتبعات المخفية تلقائياً",
+            summaryEn = "Automatically block invisible trackers",
+            summaryAr = "حظر المتتبعات المخفية تلقائياً",
             xpiUrl = "https://addons.mozilla.org/firefox/downloads/latest/privacy-badger17/latest.xpi"
         ),
         CatalogAddon(
             name = "SponsorBlock",
-            summary = "تخطي المقاطع الدعائية داخل الفيديو تلقائياً",
+            summaryEn = "Skip sponsor segments inside videos",
+            summaryAr = "تخطي المقاطع الدعائية داخل الفيديو تلقائياً",
             xpiUrl = "https://addons.mozilla.org/firefox/downloads/latest/sponsorblock/latest.xpi"
         )
     )
@@ -55,7 +70,9 @@ class ExtensionsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_extensions)
 
+        store = BrowserStore(this)
         val root = findViewById<LinearLayout>(R.id.extRoot)
+        root.layoutDirection = if (isAr) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
@@ -66,9 +83,37 @@ class ExtensionsActivity : AppCompatActivity() {
         installedContainer = findViewById(R.id.extInstalledContainer)
         catalogContainer = findViewById(R.id.extCatalogContainer)
 
+        val backBtn = findViewById<ImageButton>(R.id.extBackBtn)
+        backBtn.setImageResource(if (isAr) R.drawable.ic_forward else R.drawable.ic_back)
+        backBtn.setOnClickListener { finish() }
+
+        findViewById<TextView>(R.id.extHeaderTitle).text = tr("Extensions", "الإضافات")
+        findViewById<TextView>(R.id.extCompatNote).text = tr(
+            "Supports Firefox for Android WebExtensions and compatible .xpi add-ons. Tap any add-on on the store to install.",
+            "يدعم إضافات فايرفوكس الخاصة بأندرويد وملفات .xpi المتوافقة. اضغط على أي إضافة في المتجر لتثبيتها."
+        )
+        findViewById<TextView>(R.id.extInstallSectionTitle).text = tr("Install from .xpi URL", "تثبيت إضافة من رابط")
+        findViewById<TextView>(R.id.extRecommendedTitle).text = tr("Recommended Add-ons", "إضافات مقترحة")
+        findViewById<TextView>(R.id.extInstalledTitle).text = tr("Installed Extensions", "الإضافات المثبتة حالياً")
+
+        val openStoreBtn = findViewById<Button>(R.id.extOpenStoreBtn)
+        openStoreBtn.text = tr("Browse Firefox Add-ons Store", "فتح متجر إضافات فايرفوكس")
+        openStoreBtn.setOnClickListener {
+            val storeUrl = if (isAr) {
+                "https://addons.mozilla.org/ar/android/"
+            } else {
+                "https://addons.mozilla.org/en-US/android/"
+            }
+            val intent = Intent(this, MainBrowserActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra("open_url", storeUrl)
+            }
+            startActivity(intent)
+        }
+
         val urlInput = findViewById<EditText>(R.id.extUrlInput)
         val installBtn = findViewById<Button>(R.id.extInstallBtn)
-        findViewById<ImageButton>(R.id.extBackBtn).setOnClickListener { finish() }
+        installBtn.text = tr("Install", "تثبيت")
 
         installBtn.setOnClickListener {
             val url = urlInput.text.toString().trim()
@@ -76,7 +121,7 @@ class ExtensionsActivity : AppCompatActivity() {
                 installFromUrl(url)
                 urlInput.setText("")
             } else {
-                Toast.makeText(this, "أدخل رابط إضافة صحيحاً", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, tr("Enter a valid add-on URL", "أدخل رابط إضافة صحيحاً"), Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -108,13 +153,13 @@ class ExtensionsActivity : AppCompatActivity() {
                 setTextColor(ContextCompat.getColor(this@ExtensionsActivity, R.color.text_primary))
             })
             texts.addView(TextView(this).apply {
-                text = addon.summary
+                text = if (isAr) addon.summaryAr else addon.summaryEn
                 textSize = 12f
                 setTextColor(ContextCompat.getColor(this@ExtensionsActivity, R.color.text_secondary))
             })
 
             val btn = Button(this).apply {
-                text = "تثبيت"
+                text = tr("Install", "تثبيت")
                 setBackgroundColor(ContextCompat.getColor(this@ExtensionsActivity, R.color.brand_ember))
                 setTextColor(Color.WHITE)
                 setOnClickListener { installFromUrl(addon.xpiUrl) }
@@ -127,13 +172,14 @@ class ExtensionsActivity : AppCompatActivity() {
     }
 
     private fun installFromUrl(url: String) {
-        Toast.makeText(this, "جارٍ تثبيت الإضافة...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, tr("Installing extension...", "جارٍ تثبيت الإضافة..."), Toast.LENGTH_SHORT).show()
         runtime.webExtensionController.install(url).accept(
             { ext ->
                 runOnUiThread {
+                    val name = ext?.metaData?.name ?: tr("extension", "الإضافة")
                     Toast.makeText(
                         this,
-                        "تم تثبيت ${ext?.metaData?.name ?: "الإضافة"}",
+                        tr("Installed $name", "تم تثبيت $name"),
                         Toast.LENGTH_SHORT
                     ).show()
                     refreshInstalled()
@@ -143,7 +189,7 @@ class ExtensionsActivity : AppCompatActivity() {
                 runOnUiThread {
                     Toast.makeText(
                         this,
-                        "فشل التثبيت: ${error?.message ?: "خطأ"}",
+                        tr("Install failed: ${error?.message ?: "error"}", "فشل التثبيت: ${error?.message ?: "خطأ"}"),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -166,7 +212,7 @@ class ExtensionsActivity : AppCompatActivity() {
         installedContainer.removeAllViews()
         if (extensions.isEmpty()) {
             installedContainer.addView(TextView(this).apply {
-                text = "لا توجد إضافات مثبتة حتى الآن."
+                text = tr("No extensions installed yet.", "لا توجد إضافات مثبتة حتى الآن.")
                 textSize = 13f
                 setTextColor(ContextCompat.getColor(this@ExtensionsActivity, R.color.text_secondary))
                 setPadding(12, 16, 12, 16)
@@ -197,13 +243,13 @@ class ExtensionsActivity : AppCompatActivity() {
                 setTextColor(ContextCompat.getColor(this@ExtensionsActivity, R.color.text_primary))
             })
             texts.addView(TextView(this).apply {
-                text = if (isEnabled) "مفعّلة" else "معطّلة"
+                text = if (isEnabled) tr("Enabled", "مفعّلة") else tr("Disabled", "معطّلة")
                 textSize = 12f
                 setTextColor(ContextCompat.getColor(this@ExtensionsActivity, R.color.text_secondary))
             })
 
             val toggleBtn = Button(this).apply {
-                text = if (isEnabled) "تعطيل" else "تفعيل"
+                text = if (isEnabled) tr("Disable", "تعطيل") else tr("Enable", "تفعيل")
                 setOnClickListener {
                     val call = if (isEnabled) {
                         runtime.webExtensionController.disable(ext, WebExtensionController.EnableSource.USER)
@@ -215,7 +261,7 @@ class ExtensionsActivity : AppCompatActivity() {
             }
 
             val removeBtn = Button(this).apply {
-                text = "حذف"
+                text = tr("Remove", "حذف")
                 setOnClickListener {
                     runtime.webExtensionController.uninstall(ext).accept(
                         { runOnUiThread { refreshInstalled() } },

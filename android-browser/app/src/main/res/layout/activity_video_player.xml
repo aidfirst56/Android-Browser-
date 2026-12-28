@@ -47,16 +47,16 @@
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_forward"
+            android:src="@drawable/ic_back"
             app:tint="#FFFFFF"
-            android:contentDescription="إغلاق المشغل" />
+            android:contentDescription="Close player" />
 
         <TextView
             android:id="@+id/playerTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="مشغل الفيديو"
+            android:text="Video Player"
             android:textColor="#FFFFFF"
             android:textSize="14sp"
             android:singleLine="true"
@@ -68,7 +68,7 @@
             android:layout_width="wrap_content"
             android:layout_height="38dp"
             android:backgroundTint="@color/brand_ember"
-            android:text="تحميل"
+            android:text="Download"
             android:textColor="#FFFFFF"
             android:textSize="12sp" />
     </LinearLayout>
@@ -81,7 +81,7 @@
         android:layout_gravity="center_vertical|end"
         android:layout_marginEnd="12dp"
         android:backgroundTint="#99000000"
-        android:text="قفل"
+        android:text="Lock"
         android:textColor="#FFFFFF"
         android:textSize="12sp" />
 
@@ -152,7 +152,7 @@
                 android:layout_weight="1.2"
                 android:layout_marginHorizontal="4dp"
                 android:backgroundTint="@color/brand_ember"
-                android:text="إيقاف"
+                android:text="Pause"
                 android:textColor="#FFFFFF"
                 android:textSize="12sp" />
 
@@ -163,7 +163,7 @@
                 android:layout_weight="1.2"
                 android:layout_marginHorizontal="4dp"
                 android:backgroundTint="#33FFFFFF"
-                android:text="ملاءمة"
+                android:text="Fit"
                 android:textColor="#FFFFFF"
                 android:textSize="12sp" />
 
@@ -174,7 +174,7 @@
                 android:layout_weight="1"
                 android:layout_marginStart="4dp"
                 android:backgroundTint="#33FFFFFF"
-                android:text="تصغير"
+                android:text="PiP"
                 android:textColor="#FFFFFF"
                 android:textSize="12sp" />
         </LinearLayout>

@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
@@ -18,6 +19,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.arabdev.foxstream.data.BrowserStore
 import com.arabdev.foxstream.downloader.MultiThreadDownloader
+import com.arabdev.foxstream.util.AppStrings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,25 +37,39 @@ class DownloadsActivity : AppCompatActivity() {
     private val threadOptions = intArrayOf(4, 8, 16)
     private var selectedThreads = 8
 
+    private val isAr: Boolean
+        get() = store.isArabic
+
+    private fun tr(en: String, ar: String): String = AppStrings.t(isAr, en, ar)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_downloads)
 
+        store = BrowserStore(this)
         val root = findViewById<LinearLayout>(R.id.dlRoot)
+        root.layoutDirection = if (isAr) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
 
-        store = BrowserStore(this)
         selectedThreads = store.defaultThreads.let { if (it in threadOptions) it else 8 }
 
         listContainer = findViewById(R.id.dlListContainer)
         urlInput = findViewById(R.id.dlUrlInput)
         threadsBtn = findViewById(R.id.dlThreadsBtn)
 
-        findViewById<ImageButton>(R.id.dlBackBtn).setOnClickListener { finish() }
+        val backBtn = findViewById<ImageButton>(R.id.dlBackBtn)
+        backBtn.setImageResource(if (isAr) R.drawable.ic_forward else R.drawable.ic_back)
+        backBtn.setOnClickListener { finish() }
+
+        findViewById<TextView>(R.id.dlHeaderTitle).text = tr("Fast Downloads", "التنزيلات السريعة")
+        urlInput.hint = tr("Paste video or file URL...", "الصق رابط الفيديو أو الملف...")
+        val startBtn = findViewById<Button>(R.id.dlStartBtn)
+        startBtn.text = tr("Download", "بدء التحميل")
+
         updateThreadsButton()
 
         threadsBtn.setOnClickListener {
@@ -63,10 +79,10 @@ class DownloadsActivity : AppCompatActivity() {
             updateThreadsButton()
         }
 
-        findViewById<Button>(R.id.dlStartBtn).setOnClickListener {
+        startBtn.setOnClickListener {
             val url = urlInput.text.toString().trim()
             if (!url.startsWith("http")) {
-                Toast.makeText(this, "أدخل رابط تحميل صحيحاً", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, tr("Enter a valid download URL", "أدخل رابط تحميل صحيحاً"), Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             urlInput.setText("")
@@ -82,7 +98,11 @@ class DownloadsActivity : AppCompatActivity() {
     }
 
     private fun updateThreadsButton() {
-        threadsBtn.text = if (selectedThreads == 16) "16 مساراً" else "$selectedThreads مسارات"
+        threadsBtn.text = if (isAr) {
+            if (selectedThreads == 16) "16 مساراً" else "$selectedThreads مسارات"
+        } else {
+            "$selectedThreads Threads"
+        }
     }
 
     private fun downloadDir(): File =
@@ -96,7 +116,7 @@ class DownloadsActivity : AppCompatActivity() {
         }
         if (files.isEmpty()) {
             listContainer.addView(TextView(this).apply {
-                text = "لا توجد ملفات محمّلة بعد."
+                text = tr("No downloaded files yet.", "لا توجد ملفات محمّلة بعد.")
                 textSize = 13f
                 setTextColor(ContextCompat.getColor(this@DownloadsActivity, R.color.text_secondary))
                 setPadding(12, 24, 12, 24)
@@ -127,7 +147,7 @@ class DownloadsActivity : AppCompatActivity() {
         }
 
         val statusView = TextView(this).apply {
-            text = "جارٍ التحميل باستخدام $threads مسارات..."
+            text = tr("Downloading with $threads threads...", "جارٍ التحميل باستخدام $threads مسارات...")
             textSize = 12f
             setTextColor(ContextCompat.getColor(this@DownloadsActivity, R.color.text_secondary))
         }
@@ -153,9 +173,9 @@ class DownloadsActivity : AppCompatActivity() {
                         statusView.text = "$pct%  ($doneMb / $totalMb MB)"
                     }
                 }
-                statusView.text = "مكتمل"
+                statusView.text = tr("Completed", "مكتمل")
                 card.addView(Button(this@DownloadsActivity).apply {
-                    text = "تشغيل"
+                    text = tr("Play", "تشغيل")
                     setBackgroundColor(ContextCompat.getColor(this@DownloadsActivity, R.color.brand_ember))
                     setTextColor(Color.WHITE)
                     setOnClickListener {
@@ -166,7 +186,7 @@ class DownloadsActivity : AppCompatActivity() {
                     }
                 })
             } catch (e: Exception) {
-                statusView.text = "فشل التحميل: ${e.message ?: "خطأ"}"
+                statusView.text = tr("Failed: ${e.message ?: "error"}", "فشل التحميل: ${e.message ?: "خطأ"}")
             }
         }
     }
@@ -190,14 +210,14 @@ class DownloadsActivity : AppCompatActivity() {
             setTextColor(ContextCompat.getColor(this@DownloadsActivity, R.color.text_primary))
         })
         card.addView(TextView(this).apply {
-            text = "مكتمل · $sizeMb MB"
+            text = "${tr("Completed", "مكتمل")} · $sizeMb MB"
             textSize = 12f
             setTextColor(ContextCompat.getColor(this@DownloadsActivity, R.color.text_secondary))
         })
 
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(Button(this).apply {
-            text = "تشغيل"
+            text = tr("Play", "تشغيل")
             setBackgroundColor(ContextCompat.getColor(this@DownloadsActivity, R.color.brand_ember))
             setTextColor(Color.WHITE)
             setOnClickListener {
@@ -208,7 +228,7 @@ class DownloadsActivity : AppCompatActivity() {
             }
         })
         actions.addView(Button(this).apply {
-            text = "حذف"
+            text = tr("Delete", "حذف")
             setOnClickListener {
                 file.delete()
                 loadExistingFiles()
