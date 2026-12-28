@@ -982,7 +982,8 @@ class MainBrowserActivity : AppCompatActivity() {
         }
 
         AlertDialog.Builder(this)
-            .setTitle(tr("About FoxStream Browser", "حول متصفح فوكس السريع"))
+            .setIcon(R.mipmap.ic_launcher)
+            .setTitle(tr("About FoxStream Browser", "حول FoxStream Browser"))
             .setMessage(info)
             .setPositiveButton(tr("OK", "موافق"), null)
             .show()

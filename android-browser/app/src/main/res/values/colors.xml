@@ -13,4 +13,5 @@
     <color name="shield_emerald">#059669</color>
     <color name="private_violet">#A78BFA</color>
     <color name="player_bg">#000000</color>
+    <color name="icon_bg">#120A2E</color>
 </resources>
