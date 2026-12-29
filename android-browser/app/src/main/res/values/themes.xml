@@ -15,4 +15,13 @@
         <item name="android:statusBarColor">@color/player_bg</item>
         <item name="android:navigationBarColor">@color/player_bg</item>
     </style>
+
+    <style name="Theme.FoxStream.BottomSheet" parent="Theme.Material3.Light.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.FoxStream.BottomSheet</item>
+    </style>
+
+    <style name="Widget.FoxStream.BottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="android:background">@android:color/transparent</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+    </style>
 </resources>

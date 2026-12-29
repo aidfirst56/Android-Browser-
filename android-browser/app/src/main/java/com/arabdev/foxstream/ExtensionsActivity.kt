@@ -1,5 +1,6 @@
 package com.arabdev.foxstream
 
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -80,6 +81,8 @@ class ExtensionsActivity : AppCompatActivity() {
         }
 
         runtime = GeckoRuntimeProvider.get(this)
+        ExtensionPromptHelper.attach(this, runtime, isAr)
+
         installedContainer = findViewById(R.id.extInstalledContainer)
         catalogContainer = findViewById(R.id.extCatalogContainer)
 
@@ -89,8 +92,8 @@ class ExtensionsActivity : AppCompatActivity() {
 
         findViewById<TextView>(R.id.extHeaderTitle).text = tr("Extensions", "الإضافات")
         findViewById<TextView>(R.id.extCompatNote).text = tr(
-            "Supports Firefox for Android WebExtensions and compatible .xpi add-ons. Tap any add-on on the store to install.",
-            "يدعم إضافات فايرفوكس الخاصة بأندرويد وملفات .xpi المتوافقة. اضغط على أي إضافة في المتجر لتثبيتها."
+            "Supports Firefox for Android WebExtensions and compatible .xpi add-ons. Tap Install to approve permissions and add it.",
+            "يدعم إضافات فايرفوكس الخاصة بأندرويد وملفات .xpi المتوافقة. اضغط تثبيت ثم وافق على الصلاحيات لإضافتها."
         )
         findViewById<TextView>(R.id.extInstallSectionTitle).text = tr("Install from .xpi URL", "تثبيت إضافة من رابط")
         findViewById<TextView>(R.id.extRecommendedTitle).text = tr("Recommended Add-ons", "إضافات مقترحة")
@@ -126,6 +129,12 @@ class ExtensionsActivity : AppCompatActivity() {
         }
 
         renderCatalog()
+        refreshInstalled()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ExtensionPromptHelper.attach(this, runtime, isAr)
         refreshInstalled()
     }
 
@@ -172,7 +181,8 @@ class ExtensionsActivity : AppCompatActivity() {
     }
 
     private fun installFromUrl(url: String) {
-        Toast.makeText(this, tr("Installing extension...", "جارٍ تثبيت الإضافة..."), Toast.LENGTH_SHORT).show()
+        ExtensionPromptHelper.attach(this, runtime, isAr)
+        Toast.makeText(this, tr("Downloading extension...", "جارٍ تحميل الإضافة..."), Toast.LENGTH_SHORT).show()
         runtime.webExtensionController.install(url).accept(
             { ext ->
                 runOnUiThread {
@@ -187,11 +197,13 @@ class ExtensionsActivity : AppCompatActivity() {
             },
             { error ->
                 runOnUiThread {
-                    Toast.makeText(
-                        this,
-                        tr("Install failed: ${error?.message ?: "error"}", "فشل التثبيت: ${error?.message ?: "خطأ"}"),
-                        Toast.LENGTH_LONG
-                    ).show()
+                    if (!isFinishing && !isDestroyed) {
+                        AlertDialog.Builder(this)
+                            .setTitle(tr("Install Failed", "فشل تثبيت الإضافة"))
+                            .setMessage(error?.message ?: tr("Unable to install extension.", "تعذر تثبيت الإضافة."))
+                            .setPositiveButton(tr("OK", "موافق"), null)
+                            .show()
+                    }
                 }
             }
         )

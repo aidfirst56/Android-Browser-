@@ -7,8 +7,10 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.text.TextUtils
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -17,8 +19,8 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -31,7 +33,10 @@ import androidx.core.widget.ImageViewCompat
 import com.arabdev.foxstream.data.BrowserStore
 import com.arabdev.foxstream.data.SavedLink
 import com.arabdev.foxstream.util.AppStrings
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import org.json.JSONObject
+import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
@@ -104,6 +109,7 @@ class MainBrowserActivity : AppCompatActivity() {
 
         store = BrowserStore(this)
         runtime = GeckoRuntimeProvider.get(this)
+        ExtensionPromptHelper.attach(this, runtime, isAr)
 
         bindViews()
 
@@ -123,6 +129,14 @@ class MainBrowserActivity : AppCompatActivity() {
             createTab(url = initialUrl, isPrivate = false, switchTo = true)
         } else {
             createTab(url = HOME_URL, isPrivate = false, switchTo = true)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ExtensionPromptHelper.attach(this, runtime, isAr)
+        if (tabs.isNotEmpty()) {
+            currentTab().session.setActive(true)
         }
     }
 
@@ -263,7 +277,7 @@ class MainBrowserActivity : AppCompatActivity() {
             startActivity(Intent(this, DownloadsActivity::class.java))
         }
         btnTabs.setOnClickListener { showTabsDialog() }
-        btnMenu.setOnClickListener { showBrowserMenu(it) }
+        btnMenu.setOnClickListener { showBrowserMenu() }
 
         videoSnifferFab.setOnClickListener {
             val videoUrl = currentTab().detectedVideoUrl ?: return@setOnClickListener
@@ -284,7 +298,12 @@ class MainBrowserActivity : AppCompatActivity() {
         })
     }
 
-    private fun createTab(url: String, isPrivate: Boolean, switchTo: Boolean): BrowserTab {
+    private fun createTab(
+        url: String,
+        isPrivate: Boolean,
+        switchTo: Boolean,
+        loadInitial: Boolean = true
+    ): BrowserTab {
         val settings = GeckoSessionSettings.Builder()
             .usePrivateMode(isPrivate)
             .build()
@@ -298,6 +317,53 @@ class MainBrowserActivity : AppCompatActivity() {
         )
 
         session.navigationDelegate = object : GeckoSession.NavigationDelegate {
+            override fun onLoadRequest(
+                session: GeckoSession,
+                request: GeckoSession.NavigationDelegate.LoadRequest
+            ): GeckoResult<AllowOrDeny> {
+                val uri = request.uri
+                val lower = uri.lowercase()
+                return when {
+                    lower.startsWith("http://") ||
+                        lower.startsWith("https://") ||
+                        lower.startsWith("about:") ||
+                        lower.startsWith("data:") ||
+                        lower.startsWith("blob:") ||
+                        lower.startsWith("resource:") -> {
+                        GeckoResult.fromValue(AllowOrDeny.ALLOW)
+                    }
+                    lower.startsWith("mailto:") ||
+                        lower.startsWith("tel:") ||
+                        lower.startsWith("sms:") ||
+                        lower.startsWith("geo:") -> {
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)))
+                        } catch (_: Exception) {
+                            Toast.makeText(
+                                this@MainBrowserActivity,
+                                tr("No app available to open this link", "لا يوجد تطبيق لفتح هذا الرابط"),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        GeckoResult.fromValue(AllowOrDeny.DENY)
+                    }
+                    else -> GeckoResult.fromValue(AllowOrDeny.ALLOW)
+                }
+            }
+
+            override fun onNewSession(
+                session: GeckoSession,
+                uri: String
+            ): GeckoResult<GeckoSession> {
+                val newTab = createTab(
+                    url = uri,
+                    isPrivate = tab.isPrivate,
+                    switchTo = true,
+                    loadInitial = false
+                )
+                return GeckoResult.fromValue(newTab.session)
+            }
+
             override fun onLocationChange(
                 session: GeckoSession,
                 url: String?,
@@ -360,6 +426,17 @@ class MainBrowserActivity : AppCompatActivity() {
                 }
             }
 
+            override fun onContextMenu(
+                session: GeckoSession,
+                screenX: Int,
+                screenY: Int,
+                element: GeckoSession.ContentDelegate.ContextElement
+            ) {
+                runOnUiThread {
+                    showContextMenuSheet(element)
+                }
+            }
+
             override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
                 val downloadUrl = response.uri
                 val contentType = response.headers["Content-Type"]
@@ -399,10 +476,12 @@ class MainBrowserActivity : AppCompatActivity() {
             updateTabsBadge()
         }
 
-        if (isHomeUrl(url)) {
-            loadStartPage(tab)
-        } else {
-            loadUrlInTab(tab, url)
+        if (loadInitial) {
+            if (isHomeUrl(url)) {
+                loadStartPage(tab)
+            } else {
+                loadUrlInTab(tab, url)
+            }
         }
         return tab
     }
@@ -410,7 +489,9 @@ class MainBrowserActivity : AppCompatActivity() {
     private fun switchToTab(index: Int) {
         if (index !in tabs.indices) return
         activeTabIndex = index
-        geckoView.setSession(currentTab().session)
+        val activeSession = currentTab().session
+        geckoView.setSession(activeSession)
+        activeSession.setActive(true)
         syncToolbarUi()
     }
 
@@ -422,8 +503,7 @@ class MainBrowserActivity : AppCompatActivity() {
         val removed = tabs.removeAt(index)
         removed.session.close()
         activeTabIndex = activeTabIndex.coerceAtMost(tabs.lastIndex)
-        geckoView.setSession(currentTab().session)
-        syncToolbarUi()
+        switchToTab(activeTabIndex)
     }
 
     private fun navigate(rawInput: String) {
@@ -460,7 +540,7 @@ class MainBrowserActivity : AppCompatActivity() {
     private fun buildStartPageHtml(): String {
         val dir = if (isAr) "rtl" else "ltr"
         val lang = if (isAr) "ar" else "en"
-        val heading = tr("FoxStream Browser", "متصفح فوكس السريع")
+        val heading = tr("FoxStream Browser", "FoxStream Browser")
         val sub = tr(
             "Firefox privacy, extensions, video player & fast downloads",
             "خصوصية فايرفوكس مع الإضافات ومشغل الفيديو والتحميل السريع"
@@ -574,6 +654,346 @@ class MainBrowserActivity : AppCompatActivity() {
         tabsCountText.text = tabs.size.toString()
     }
 
+    private fun showBrowserMenu() {
+        val dialog = BottomSheetDialog(this, R.style.Theme_FoxStream_BottomSheet)
+        val view = layoutInflater.inflate(R.layout.sheet_browser_menu, null)
+        val root = view.findViewById<LinearLayout>(R.id.menuSheetRoot)
+        root.layoutDirection = if (isAr) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        val tab = currentTab()
+
+        // Localize texts
+        view.findViewById<TextView>(R.id.sheetSubtitle).text = tr(
+            "GeckoView Engine · Private & Fast",
+            "محرك GeckoView · سريع وآمن"
+        )
+        view.findViewById<TextView>(R.id.toggleShieldLabel).text = tr("Ad Shield", "درع الحماية")
+        view.findViewById<TextView>(R.id.toggleHttpsLabel).text = tr("HTTPS-Only", "HTTPS فقط")
+        view.findViewById<TextView>(R.id.toggleDesktopLabel).text = tr("Desktop", "سطح المكتب")
+        view.findViewById<TextView>(R.id.togglePrivateLabel).text = tr("Private", "تبويب خاص")
+        view.findViewById<TextView>(R.id.togglePrivateState).text = tr("New", "جديد")
+
+        view.findViewById<TextView>(R.id.menuExtensionsTitle).text = tr("Extensions", "الإضافات")
+        view.findViewById<TextView>(R.id.menuExtensionsSub).text = tr(
+            "Install & manage Firefox add-ons",
+            "تثبيت وإدارة إضافات فايرفوكس"
+        )
+        view.findViewById<ImageView>(R.id.menuExtensionsArrow).setImageResource(
+            if (isAr) R.drawable.ic_back else R.drawable.ic_forward
+        )
+
+        view.findViewById<TextView>(R.id.menuBookmarksLabel).text = tr("Bookmarks", "المفضلة")
+        view.findViewById<TextView>(R.id.menuDownloadsLabel).text = tr("Downloads", "التنزيلات")
+        view.findViewById<TextView>(R.id.menuHistoryLabel).text = tr("History", "السجل")
+        view.findViewById<TextView>(R.id.menuSpeedDialLabel).text = tr("Speed Dial", "صفحة البداية")
+
+        view.findViewById<TextView>(R.id.menuAddSpeedDialLabel).text = tr(
+            "Add to Speed Dial (Start Page)",
+            "إضافة إلى صفحة البداية"
+        )
+        view.findViewById<TextView>(R.id.menuAddBookmarkLabel).text = tr(
+            "Add to Bookmarks",
+            "إضافة إلى المفضلة"
+        )
+        view.findViewById<TextView>(R.id.menuAmoStoreLabel).text = tr(
+            "Firefox Add-ons Store",
+            "متجر إضافات فايرفوكس"
+        )
+        view.findViewById<TextView>(R.id.menuVideoPlayerLabel).text = tr("Video Player", "مشغل الفيديو")
+        view.findViewById<TextView>(R.id.menuFindLabel).text = tr("Find in page", "بحث داخل الصفحة")
+        view.findViewById<TextView>(R.id.menuShareLabel).text = tr("Share", "مشاركة")
+        view.findViewById<TextView>(R.id.menuCopyLabel).text = tr("Copy link", "نسخ الرابط")
+        view.findViewById<TextView>(R.id.menuNewTabLabel).text = tr("New tab", "تبويب جديد")
+        view.findViewById<TextView>(R.id.menuReloadLabel).text = tr("Reload", "تحديث")
+        view.findViewById<TextView>(R.id.menuSettingsLabel).text = tr("Settings", "الإعدادات")
+        view.findViewById<TextView>(R.id.menuAboutLabel).text = tr(
+            "About FoxStream Browser",
+            "حول FoxStream Browser"
+        )
+        view.findViewById<TextView>(R.id.menuExitLabel).text = tr(
+            "Exit FoxStream Browser",
+            "خروج من المتصفح"
+        )
+
+        // Helper to update quick toggle visual state
+        fun styleToggle(circle: FrameLayout, icon: ImageView, stateText: TextView, active: Boolean) {
+            circle.setBackgroundResource(if (active) R.drawable.bg_quick_toggle_on else R.drawable.bg_quick_toggle_off)
+            val tintColor = if (active) Color.WHITE else ContextCompat.getColor(this, R.color.text_primary)
+            ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(tintColor))
+            stateText.text = if (active) tr("On", "مفعّل") else tr("Off", "معطّل")
+        }
+
+        val shieldCircle = view.findViewById<FrameLayout>(R.id.toggleShieldCircle)
+        val shieldIcon = view.findViewById<ImageView>(R.id.toggleShieldIcon)
+        val shieldState = view.findViewById<TextView>(R.id.toggleShieldState)
+        styleToggle(shieldCircle, shieldIcon, shieldState, store.strictProtection)
+
+        val httpsCircle = view.findViewById<FrameLayout>(R.id.toggleHttpsCircle)
+        val httpsIcon = view.findViewById<ImageView>(R.id.toggleHttpsIcon)
+        val httpsState = view.findViewById<TextView>(R.id.toggleHttpsState)
+        styleToggle(httpsCircle, httpsIcon, httpsState, store.httpsOnly)
+
+        val desktopCircle = view.findViewById<FrameLayout>(R.id.toggleDesktopCircle)
+        val desktopIcon = view.findViewById<ImageView>(R.id.toggleDesktopIcon)
+        val desktopState = view.findViewById<TextView>(R.id.toggleDesktopState)
+        styleToggle(desktopCircle, desktopIcon, desktopState, tab.desktopMode)
+
+        // Wire toggle clicks
+        view.findViewById<View>(R.id.toggleShieldCard).setOnClickListener {
+            store.strictProtection = !store.strictProtection
+            styleToggle(shieldCircle, shieldIcon, shieldState, store.strictProtection)
+            Toast.makeText(this, tr("Applies on next restart", "سيُطبق عند إعادة فتح التطبيق"), Toast.LENGTH_SHORT).show()
+        }
+        view.findViewById<View>(R.id.toggleHttpsCard).setOnClickListener {
+            store.httpsOnly = !store.httpsOnly
+            styleToggle(httpsCircle, httpsIcon, httpsState, store.httpsOnly)
+            Toast.makeText(this, tr("Applies on next restart", "سيُطبق عند إعادة فتح التطبيق"), Toast.LENGTH_SHORT).show()
+        }
+        view.findViewById<View>(R.id.toggleDesktopCard).setOnClickListener {
+            tab.desktopMode = !tab.desktopMode
+            tab.session.settings.userAgentMode =
+                if (tab.desktopMode) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
+                else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
+            tab.session.reload()
+            dialog.dismiss()
+        }
+        view.findViewById<View>(R.id.togglePrivateCard).setOnClickListener {
+            dialog.dismiss()
+            createTab(HOME_URL, isPrivate = true, switchTo = true)
+        }
+
+        // Header actions
+        view.findViewById<View>(R.id.sheetHeaderPower).setOnClickListener {
+            dialog.dismiss()
+            exitBrowser()
+        }
+        view.findViewById<View>(R.id.sheetHeaderSettings).setOnClickListener {
+            dialog.dismiss()
+            showSettingsDialog()
+        }
+
+        // Menu actions
+        view.findViewById<View>(R.id.menuItemExtensions).setOnClickListener {
+            dialog.dismiss()
+            startActivity(Intent(this, ExtensionsActivity::class.java))
+        }
+        view.findViewById<View>(R.id.menuItemBookmarks).setOnClickListener {
+            dialog.dismiss()
+            showBookmarksDialog()
+        }
+        view.findViewById<View>(R.id.menuItemDownloads).setOnClickListener {
+            dialog.dismiss()
+            startActivity(Intent(this, DownloadsActivity::class.java))
+        }
+        view.findViewById<View>(R.id.menuItemHistory).setOnClickListener {
+            dialog.dismiss()
+            showHistoryDialog()
+        }
+        view.findViewById<View>(R.id.menuItemSpeedDial).setOnClickListener {
+            dialog.dismiss()
+            showSpeedDialDialog()
+        }
+        view.findViewById<View>(R.id.menuItemAddSpeedDial).setOnClickListener {
+            dialog.dismiss()
+            if (isHomeUrl(tab.url)) {
+                Toast.makeText(this, tr("Open a website first", "افتح موقعاً أولاً"), Toast.LENGTH_SHORT).show()
+            } else {
+                store.addSpeedDial(tab.title, tab.url)
+                Toast.makeText(this, tr("Added to Speed Dial", "تمت الإضافة لصفحة البداية"), Toast.LENGTH_SHORT).show()
+            }
+        }
+        view.findViewById<View>(R.id.menuItemAddBookmark).setOnClickListener {
+            dialog.dismiss()
+            if (isHomeUrl(tab.url)) {
+                Toast.makeText(this, tr("Open a website first", "افتح موقعاً أولاً"), Toast.LENGTH_SHORT).show()
+            } else {
+                store.addBookmark(tab.title, tab.url)
+                Toast.makeText(this, tr("Added to Bookmarks", "تم الحفظ في المفضلة"), Toast.LENGTH_SHORT).show()
+            }
+        }
+        view.findViewById<View>(R.id.menuItemAmoStore).setOnClickListener {
+            dialog.dismiss()
+            loadUrlInTab(tab, addonsStoreUrl())
+        }
+        view.findViewById<View>(R.id.menuItemVideoPlayer).setOnClickListener {
+            dialog.dismiss()
+            openVideoPlayer(tab.detectedVideoUrl ?: "", tab.title)
+        }
+        view.findViewById<View>(R.id.menuItemFind).setOnClickListener {
+            dialog.dismiss()
+            showFindInPageDialog()
+        }
+        view.findViewById<View>(R.id.menuItemShare).setOnClickListener {
+            dialog.dismiss()
+            shareUrl(tab.title, tab.url)
+        }
+        view.findViewById<View>(R.id.menuItemCopy).setOnClickListener {
+            dialog.dismiss()
+            copyUrl(tab.url)
+        }
+        view.findViewById<View>(R.id.menuItemNewTab).setOnClickListener {
+            dialog.dismiss()
+            createTab(HOME_URL, isPrivate = false, switchTo = true)
+        }
+        view.findViewById<View>(R.id.menuItemReload).setOnClickListener {
+            dialog.dismiss()
+            if (isHomeUrl(tab.url)) loadStartPage(tab) else tab.session.reload()
+        }
+        view.findViewById<View>(R.id.menuItemSettings).setOnClickListener {
+            dialog.dismiss()
+            showSettingsDialog()
+        }
+        view.findViewById<View>(R.id.menuItemAbout).setOnClickListener {
+            dialog.dismiss()
+            showAboutDialog()
+        }
+        view.findViewById<View>(R.id.menuItemExit).setOnClickListener {
+            dialog.dismiss()
+            exitBrowser()
+        }
+
+        dialog.setContentView(view)
+        dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+        dialog.behavior.skipCollapsed = true
+        dialog.show()
+    }
+
+    private fun showContextMenuSheet(element: GeckoSession.ContentDelegate.ContextElement) {
+        val linkUrl = element.linkUri?.takeIf { it.isNotBlank() }
+        val srcUrl = element.srcUri?.takeIf { it.isNotBlank() }
+        val primaryUrl = linkUrl ?: srcUrl ?: return
+
+        val isVideo = element.type == GeckoSession.ContentDelegate.ContextElement.TYPE_VIDEO ||
+            (srcUrl != null && isDirectVideoUrl(srcUrl)) ||
+            (linkUrl != null && isDirectVideoUrl(linkUrl))
+        val isImage = element.type == GeckoSession.ContentDelegate.ContextElement.TYPE_IMAGE
+
+        val dialog = BottomSheetDialog(this, R.style.Theme_FoxStream_BottomSheet)
+        val view = layoutInflater.inflate(R.layout.sheet_context_menu, null)
+        val root = view.findViewById<LinearLayout>(R.id.contextSheetRoot)
+        root.layoutDirection = if (isAr) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+
+        val heading = when {
+            isVideo -> tr("Video Options", "خيارات الفيديو")
+            isImage && linkUrl != null -> tr("Image & Link Options", "خيارات الصورة والرابط")
+            isImage -> tr("Image Options", "خيارات الصورة")
+            else -> element.title?.takeIf { it.isNotBlank() } ?: tr("Link Options", "خيارات الرابط")
+        }
+        view.findViewById<TextView>(R.id.contextTitle).text = heading
+        view.findViewById<TextView>(R.id.contextUrl).text = primaryUrl
+
+        val container = view.findViewById<LinearLayout>(R.id.contextActionsContainer)
+
+        fun addRow(label: String, iconRes: Int, onClick: () -> Unit) {
+            if (container.childCount > 0) {
+                val divider = View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        (1 * resources.displayMetrics.density).toInt()
+                    ).apply {
+                        val h = (14 * resources.displayMetrics.density).toInt()
+                        marginStart = h
+                        marginEnd = h
+                    }
+                    setBackgroundColor(Color.parseColor("#E2E8F0"))
+                }
+                container.addView(divider)
+            }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                val ph = (14 * resources.displayMetrics.density).toInt()
+                setPadding(ph, 0, ph, 0)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    (50 * resources.displayMetrics.density).toInt()
+                )
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    dialog.dismiss()
+                    onClick()
+                }
+            }
+            val icon = ImageView(this).apply {
+                val sz = (22 * resources.displayMetrics.density).toInt()
+                layoutParams = LinearLayout.LayoutParams(sz, sz)
+                setImageResource(iconRes)
+                ImageViewCompat.setImageTintList(
+                    this,
+                    ColorStateList.valueOf(ContextCompat.getColor(this@MainBrowserActivity, R.color.text_primary))
+                )
+            }
+            val text = TextView(this).apply {
+                text = label
+                textSize = 14f
+                setTextColor(ContextCompat.getColor(this@MainBrowserActivity, R.color.text_primary))
+                val ms = (14 * resources.displayMetrics.density).toInt()
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = ms
+                }
+            }
+            row.addView(icon)
+            row.addView(text)
+            container.addView(row)
+        }
+
+        if (isVideo) {
+            val mediaUrl = srcUrl ?: linkUrl ?: primaryUrl
+            addRow(tr("Play in Video Player", "تشغيل في مشغل الفيديو"), R.drawable.ic_play) {
+                openVideoPlayer(mediaUrl, element.title ?: currentTab().title)
+            }
+            addRow(tr("Fast Download Video", "تحميل الفيديو بسرعة عالية"), R.drawable.ic_download) {
+                openDownloader(mediaUrl)
+            }
+            addRow(tr("Copy video link", "نسخ رابط الفيديو"), R.drawable.ic_copy) {
+                copyUrl(mediaUrl)
+            }
+        }
+
+        if (linkUrl != null) {
+            addRow(tr("Open link in new tab", "فتح الرابط في تبويب جديد"), R.drawable.ic_add) {
+                createTab(linkUrl, isPrivate = false, switchTo = true)
+            }
+            addRow(tr("Open link in private tab", "فتح الرابط في تبويب خاص"), R.drawable.ic_private) {
+                createTab(linkUrl, isPrivate = true, switchTo = true)
+            }
+            addRow(tr("Copy link address", "نسخ عنوان الرابط"), R.drawable.ic_copy) {
+                copyUrl(linkUrl)
+            }
+            addRow(tr("Share link", "مشاركة الرابط"), R.drawable.ic_share) {
+                shareUrl(element.title ?: linkUrl, linkUrl)
+            }
+            addRow(tr("Download link", "تنزيل الرابط"), R.drawable.ic_download) {
+                openDownloader(linkUrl)
+            }
+            addRow(tr("Add link to Bookmarks", "إضافة الرابط للمفضلة"), R.drawable.ic_bookmark) {
+                store.addBookmark(element.title ?: linkUrl, linkUrl)
+                Toast.makeText(this, tr("Added to Bookmarks", "تم الحفظ في المفضلة"), Toast.LENGTH_SHORT).show()
+            }
+            addRow(tr("Add link to Speed Dial", "إضافة الرابط لصفحة البداية"), R.drawable.ic_speed_dial) {
+                store.addSpeedDial(element.title ?: linkUrl, linkUrl)
+                Toast.makeText(this, tr("Added to Speed Dial", "تمت الإضافة لصفحة البداية"), Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        if (isImage && srcUrl != null) {
+            addRow(tr("Open image in new tab", "فتح الصورة في تبويب جديد"), R.drawable.ic_add) {
+                createTab(srcUrl, isPrivate = currentTab().isPrivate, switchTo = true)
+            }
+            addRow(tr("Download image", "تنزيل الصورة"), R.drawable.ic_download) {
+                openDownloader(srcUrl)
+            }
+            addRow(tr("Copy image link", "نسخ رابط الصورة"), R.drawable.ic_copy) {
+                copyUrl(srcUrl)
+            }
+        }
+
+        dialog.setContentView(view)
+        dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+        dialog.behavior.skipCollapsed = true
+        dialog.show()
+    }
+
     private fun showPrivacyDialog() {
         val strictLabel = tr(
             "Strict Tracking Protection: ${if (store.strictProtection) "ON" else "OFF"}",
@@ -595,19 +1015,11 @@ class MainBrowserActivity : AppCompatActivity() {
                 when (which) {
                     0 -> {
                         store.strictProtection = !store.strictProtection
-                        Toast.makeText(
-                            this,
-                            tr("Applies on next app restart", "سيُطبق التغيير عند إعادة فتح التطبيق"),
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        Toast.makeText(this, tr("Applies on next restart", "سيُطبق التغيير عند إعادة فتح التطبيق"), Toast.LENGTH_SHORT).show()
                     }
                     1 -> {
                         store.httpsOnly = !store.httpsOnly
-                        Toast.makeText(
-                            this,
-                            tr("Applies on next app restart", "سيُطبق التغيير عند إعادة فتح التطبيق"),
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        Toast.makeText(this, tr("Applies on next restart", "سيُطبق التغيير عند إعادة فتح التطبيق"), Toast.LENGTH_SHORT).show()
                     }
                     3 -> createTab(HOME_URL, isPrivate = true, switchTo = true)
                 }
@@ -634,79 +1046,6 @@ class MainBrowserActivity : AppCompatActivity() {
             }
             .setNegativeButton(tr("Close tab", "إغلاق الحالي")) { _, _ -> closeTab(activeTabIndex) }
             .show()
-    }
-
-    private fun showBrowserMenu(anchor: View) {
-        val menu = PopupMenu(this, anchor)
-        val items = listOf(
-            1 to tr("New tab", "تبويب جديد"),
-            2 to tr("New private tab", "تبويب خاص جديد"),
-            3 to tr("★ Extensions", "★ الإضافات"),
-            4 to tr("Firefox Add-ons Store", "متجر إضافات فايرفوكس"),
-            5 to tr("Add to Speed Dial (Start Page)", "إضافة لصفحة البداية"),
-            6 to tr("Add to Bookmarks", "إضافة للمفضلة"),
-            7 to tr("Bookmarks", "المفضلة"),
-            8 to tr("Speed Dial", "مواقع صفحة البداية"),
-            9 to tr("History", "السجل"),
-            10 to tr("Downloads", "التنزيلات السريعة"),
-            11 to tr("Video Player", "مشغل الفيديو"),
-            12 to tr("Find in page", "بحث داخل الصفحة"),
-            13 to tr("Share", "مشاركة الرابط"),
-            14 to tr("Copy link", "نسخ الرابط"),
-            15 to if (currentTab().desktopMode) tr("Mobile site", "وضع الجوال") else tr("Desktop site", "وضع سطح المكتب"),
-            16 to tr("Reload", "تحديث الصفحة"),
-            17 to tr("Settings", "الإعدادات"),
-            18 to tr("About", "حول المتصفح"),
-            19 to tr("Exit", "خروج")
-        )
-        items.forEachIndexed { idx, (id, title) -> menu.menu.add(0, id, idx, title) }
-
-        menu.setOnMenuItemClickListener { item ->
-            val tab = currentTab()
-            when (item.itemId) {
-                1 -> createTab(HOME_URL, isPrivate = false, switchTo = true)
-                2 -> createTab(HOME_URL, isPrivate = true, switchTo = true)
-                3 -> startActivity(Intent(this, ExtensionsActivity::class.java))
-                4 -> loadUrlInTab(tab, addonsStoreUrl())
-                5 -> {
-                    if (isHomeUrl(tab.url)) {
-                        Toast.makeText(this, tr("Open a website first", "افتح موقعاً أولاً"), Toast.LENGTH_SHORT).show()
-                    } else {
-                        store.addSpeedDial(tab.title, tab.url)
-                        Toast.makeText(this, tr("Added to Speed Dial", "تمت الإضافة لصفحة البداية"), Toast.LENGTH_SHORT).show()
-                    }
-                }
-                6 -> {
-                    if (isHomeUrl(tab.url)) {
-                        Toast.makeText(this, tr("Open a website first", "افتح موقعاً أولاً"), Toast.LENGTH_SHORT).show()
-                    } else {
-                        store.addBookmark(tab.title, tab.url)
-                        Toast.makeText(this, tr("Added to Bookmarks", "تم الحفظ في المفضلة"), Toast.LENGTH_SHORT).show()
-                    }
-                }
-                7 -> showBookmarksDialog()
-                8 -> showSpeedDialDialog()
-                9 -> showHistoryDialog()
-                10 -> startActivity(Intent(this, DownloadsActivity::class.java))
-                11 -> openVideoPlayer(tab.detectedVideoUrl ?: "", tab.title)
-                12 -> showFindInPageDialog()
-                13 -> shareCurrentUrl()
-                14 -> copyCurrentUrl()
-                15 -> {
-                    tab.desktopMode = !tab.desktopMode
-                    tab.session.settings.userAgentMode =
-                        if (tab.desktopMode) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
-                        else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
-                    tab.session.reload()
-                }
-                16 -> if (isHomeUrl(tab.url)) loadStartPage(tab) else tab.session.reload()
-                17 -> showSettingsDialog()
-                18 -> showAboutDialog()
-                19 -> exitBrowser()
-            }
-            true
-        }
-        menu.show()
     }
 
     private fun showBookmarksDialog() {
@@ -825,28 +1164,26 @@ class MainBrowserActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun shareCurrentUrl() {
-        val tab = currentTab()
-        if (isHomeUrl(tab.url)) {
+    private fun shareUrl(title: String, url: String) {
+        if (isHomeUrl(url)) {
             Toast.makeText(this, tr("Nothing to share on Start Page", "لا يوجد رابط للمشاركة"), Toast.LENGTH_SHORT).show()
             return
         }
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, tab.title)
-            putExtra(Intent.EXTRA_TEXT, tab.url)
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            putExtra(Intent.EXTRA_TEXT, url)
         }
         startActivity(Intent.createChooser(shareIntent, tr("Share link", "مشاركة الرابط")))
     }
 
-    private fun copyCurrentUrl() {
-        val tab = currentTab()
-        if (isHomeUrl(tab.url)) {
+    private fun copyUrl(url: String) {
+        if (isHomeUrl(url)) {
             Toast.makeText(this, tr("Open a website first", "افتح موقعاً أولاً"), Toast.LENGTH_SHORT).show()
             return
         }
         val cb = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        cb.setPrimaryClip(ClipData.newPlainText("url", tab.url))
+        cb.setPrimaryClip(ClipData.newPlainText("url", url))
         Toast.makeText(this, tr("Link copied", "تم نسخ الرابط"), Toast.LENGTH_SHORT).show()
     }
 
@@ -951,7 +1288,7 @@ class MainBrowserActivity : AppCompatActivity() {
     private fun showAboutDialog() {
         val info = if (isAr) {
             """
-            الاسم: متصفح فوكس السريع
+            الاسم: FoxStream Browser
             الإصدار: ${BuildConfig.VERSION_NAME} (بناء ${BuildConfig.VERSION_CODE})
             المعرّف: ${BuildConfig.APPLICATION_ID}
 
@@ -990,35 +1327,31 @@ class MainBrowserActivity : AppCompatActivity() {
     }
 
     private fun promptInstallExtension(xpiUrl: String) {
-        AlertDialog.Builder(this)
-            .setTitle(tr("Install Extension", "تثبيت إضافة"))
-            .setMessage(xpiUrl)
-            .setPositiveButton(tr("Install", "تثبيت")) { _, _ ->
-                Toast.makeText(this, tr("Installing extension...", "جارٍ تثبيت الإضافة..."), Toast.LENGTH_SHORT).show()
-                runtime.webExtensionController.install(xpiUrl).accept(
-                    { ext ->
-                        runOnUiThread {
-                            val name = ext?.metaData?.name ?: tr("Extension", "الإضافة")
-                            Toast.makeText(
-                                this,
-                                tr("Installed $name", "تم تثبيت $name"),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    },
-                    { err ->
-                        runOnUiThread {
-                            Toast.makeText(
-                                this,
-                                tr("Install failed: ${err?.message ?: "error"}", "فشل التثبيت: ${err?.message ?: "خطأ"}"),
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
+        ExtensionPromptHelper.attach(this, runtime, isAr)
+        Toast.makeText(this, tr("Downloading extension...", "جارٍ تحميل الإضافة..."), Toast.LENGTH_SHORT).show()
+        runtime.webExtensionController.install(xpiUrl).accept(
+            { ext ->
+                runOnUiThread {
+                    val name = ext?.metaData?.name ?: tr("Extension", "الإضافة")
+                    Toast.makeText(
+                        this,
+                        tr("Installed $name", "تم تثبيت $name"),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            },
+            { err ->
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        AlertDialog.Builder(this)
+                            .setTitle(tr("Install Failed", "فشل تثبيت الإضافة"))
+                            .setMessage(err?.message ?: tr("Unable to install extension.", "تعذر تثبيت الإضافة."))
+                            .setPositiveButton(tr("OK", "موافق"), null)
+                            .show()
                     }
-                )
+                }
             }
-            .setNegativeButton(tr("Cancel", "إلغاء"), null)
-            .show()
+        )
     }
 
     private fun showVideoActionDialog(videoUrl: String, title: String) {
